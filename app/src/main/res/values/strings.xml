@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Facilito</string>
+    <string name="font_size_label">%1$s: %.1fx</string>
+    <string name="title_activity_settings">Configuración</string>
+    <string name="title_activity_contacts">Contactos de Emergencia</string>
+
+</resources>
