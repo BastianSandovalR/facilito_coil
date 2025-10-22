@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.ContactPage
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -108,6 +109,15 @@ fun MainScreen(
                     )
                 },
                 actions = {
+                    // NUEVO: Botón para configurar casa
+                    IconButton(onClick = {
+                        context.startActivity(Intent(context, SetHomeActivity::class.java))
+                    }) {
+                        Icon(
+                            Icons.Filled.Home,
+                            contentDescription = settingsViewModel.getText("Configurar Casa", "Set Home")
+                        )
+                    }
                     IconButton(onClick = {
                         context.startActivity(Intent(context, ContactsActivity::class.java))
                     }) {
@@ -207,18 +217,25 @@ fun MainScreen(
 
             Divider(modifier = Modifier.padding(vertical = 8.dp))
 
-            // Botón de Navegación a Casa
+            // Botón de Navegación a Casa - ACTUALIZADO
             Button(
                 onClick = {
-                    // TODO: Implementar navegación
-                    Toast.makeText(
-                        context,
-                        settingsViewModel.getText(
-                            "Función de navegación próximamente",
-                            "Navigation feature coming soon"
-                        ),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    val homeLocationManager = HomeLocationManager(context)
+                    if (homeLocationManager.isHomeLocationSet()) {
+                        // Si hay casa configurada, abrir navegación
+                        context.startActivity(Intent(context, NavigationActivity::class.java))
+                    } else {
+                        // Si no hay casa configurada, avisar y abrir configuración
+                        Toast.makeText(
+                            context,
+                            settingsViewModel.getText(
+                                "Primero configura tu dirección de casa",
+                                "Please set your home address first"
+                            ),
+                            Toast.LENGTH_LONG
+                        ).show()
+                        context.startActivity(Intent(context, SetHomeActivity::class.java))
+                    }
                 },
                 enabled = isReady,
                 colors = ButtonDefaults.buttonColors(

@@ -16,12 +16,21 @@
     <!-- Permisos para Geolocalización (RF3) -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 
-    <!-- Permiso para iniciar llamadas (RF5) -->
+    <!-- Permisos para llamadas y SMS (RF5) -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
-
-    <!-- Permiso para enviar SMS (RF5) -->
     <uses-permission android:name="android.permission.SEND_SMS" />
+
+    <!-- Permisos para servicios en primer plano -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+
+    <!-- Para vibración al enviar alerta -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Para acceso a internet (Google Maps) -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- ===================================================================== -->
     <!--                          CONFIGURACIÓN GENERAL                        -->
@@ -59,9 +68,7 @@
             android:name=".SettingsActivity"
             android:exported="false"
             android:label="@string/title_activity_settings"
-            android:parentActivityName=".MainActivity">
-            <!-- Los comentarios y metadatos pueden ir aquí dentro, si fuera necesario -->
-        </activity>
+            android:parentActivityName=".MainActivity" />
 
         <!-- Actividad de Contactos -->
         <activity
@@ -70,23 +77,25 @@
             android:label="@string/title_activity_contacts"
             android:parentActivityName=".MainActivity" />
 
+        <!-- Actividad de Configurar Casa -->
+        <activity
+            android:name=".SetHomeActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
+        <!-- Actividad de Navegación -->
+        <activity
+            android:name=".NavigationActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
+        <!-- Servicio de seguimiento de ubicación -->
+        <service
+            android:name=".LocationTrackingService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
     </application>
-    <!-- Permisos para envío de SMS -->
-    <uses-permission android:name="android.permission.SEND_SMS"/>
-
-    <!-- Permisos para ubicación -->
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
-    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
-
-    <!-- Para servicios en primer plano -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
-
-    <!-- Para vibración al enviar alerta -->
-    <uses-permission android:name="android.permission.VIBRATE"/>
-
-    <!-- Para acceso a internet (Google Maps) -->
-    <uses-permission android:name="android.permission.INTERNET"/>
 
 </manifest>
