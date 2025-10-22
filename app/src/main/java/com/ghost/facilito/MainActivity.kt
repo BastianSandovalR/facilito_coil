@@ -1,7 +1,9 @@
 package com.ghost.facilito
 
+import android.Manifest
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -9,13 +11,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-// RECUERDA: El ícono correcto es 'ContactPage' de la librería extendida. Antiguo error de libreria
 import androidx.compose.material.icons.filled.ContactPage
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,20 +34,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settingsViewModel: SettingsViewModel = viewModel()
             val contactsViewModel: ContactsViewModel = viewModel()
-
             val isColorBlind by settingsViewModel.isColorBlindMode
 
-            // La 'key' fuerza la recomposición de todo el tema cuando el estado cambia.
-            // Tener en cuenta que esto puede ocasionar problemas de rendimiento.
             key(isColorBlind) {
                 FacilitoTheme(darkTheme = isColorBlind) {
                     MainScreen(
                         settingsViewModel = settingsViewModel,
                         contactsViewModel = contactsViewModel,
-                        // Pasamos la función para recrear la actividad.
-                        onSettingsChanged = {
-                            this.recreate()
-                        }
+                        onSettingsChanged = { this.recreate() }
                     )
                 }
             }
@@ -59,23 +54,48 @@ class MainActivity : ComponentActivity() {
 fun MainScreen(
     settingsViewModel: SettingsViewModel,
     contactsViewModel: ContactsViewModel,
-    onSettingsChanged: () -> Unit // <-- Parámetro para notificar el cambio. ¡¡REVISAR!!
+    onSettingsChanged: () -> Unit
 ) {
     val context = LocalContext.current
     val fontSizeScale by settingsViewModel.fontSizeScale
     val isColorBlind by settingsViewModel.isColorBlindMode
     val contacts by remember { derivedStateOf { contactsViewModel.contacts } }
     val isReady = contacts.isNotEmpty()
-    // El color ahora viene directamente del tema, no del estado.
     val alertaColor = MaterialTheme.colorScheme.error
 
-    // 1. Creamos un "lanzador" que abre una actividad y espera a que se cierre.
+    var isLoading by remember { mutableStateOf(false) }
+
+    // Launcher para permisos
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val allGranted = permissions.values.all { it }
+        if (!allGranted) {
+            Toast.makeText(
+                context,
+                settingsViewModel.getText(
+                    "Se necesitan todos los permisos para usar la app",
+                    "All permissions are required to use the app"
+                ),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    // Solicitar permisos al inicio
+    LaunchedEffect(Unit) {
+        permissionLauncher.launch(
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+                Manifest.permission.SEND_SMS
+            )
+        )
+    }
+
     val settingsLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
-    ) { _ ->
-        // 2. Este bloque se ejecuta CUANDO VUELVES de SettingsActivity.
-        onSettingsChanged()
-    }
+    ) { _ -> onSettingsChanged() }
 
     Scaffold(
         topBar = {
@@ -88,18 +108,18 @@ fun MainScreen(
                     )
                 },
                 actions = {
-                    // Botón de Contactos (no necesita recrear la app)
                     IconButton(onClick = {
                         context.startActivity(Intent(context, ContactsActivity::class.java))
                     }) {
                         Icon(
                             Icons.Filled.ContactPage,
-                            contentDescription = settingsViewModel.getText("Contactos de Emergencia", "Emergency Contacts")
+                            contentDescription = settingsViewModel.getText(
+                                "Contactos de Emergencia",
+                                "Emergency Contacts"
+                            )
                         )
                     }
-                    // Botón de Configuración
                     IconButton(onClick = {
-                        // 3. Usamos el lanzador en lugar de startActivity directamente.
                         val intent = Intent(context, SettingsActivity::class.java)
                         settingsLauncher.launch(intent)
                     }) {
@@ -116,13 +136,30 @@ fun MainScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(32.dp),
+                .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterVertically)
         ) {
+            // Botón de Alerta
             Button(
-                onClick = { /* PRÓXIMA FASE */ },
-                enabled = isReady,
+                onClick = {
+                    if (!isLoading) {
+                        isLoading = true
+                        val locationHelper = LocationHelper(context)
+                        locationHelper.sendEmergencyAlert(contacts) { success, message ->
+                            isLoading = false
+                            Toast.makeText(
+                                context,
+                                if (success) settingsViewModel.getText(
+                                    "¡Alerta enviada!",
+                                    "Alert sent!"
+                                ) else message,
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                },
+                enabled = isReady && !isLoading,
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = alertaColor,
@@ -130,31 +167,88 @@ fun MainScreen(
                     disabledContainerColor = Color.Gray.copy(alpha = 0.5f),
                     disabledContentColor = Color.White.copy(alpha = 0.7f)
                 ),
-                modifier = Modifier.size(250.dp).aspectRatio(1f)
+                modifier = Modifier.size(250.dp)
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(Icons.Filled.Warning, null, modifier = Modifier.size(60.dp))
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        settingsViewModel.getText("¡ALERTA!", "ALERT!"),
-                        fontSize = 32.sp * fontSizeScale,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
+                if (isLoading) {
+                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(60.dp))
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(Icons.Filled.Warning, null, modifier = Modifier.size(70.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            settingsViewModel.getText("¡ALERTA!", "ALERT!"),
+                            fontSize = 34.sp * fontSizeScale,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
-            Spacer(modifier = Modifier.height(40.dp))
+
             Text(
                 text = if (isReady)
-                    settingsViewModel.getText("Toca el círculo para pedir ayuda", "Tap the circle to ask for help")
+                    settingsViewModel.getText(
+                        "Toca el círculo para pedir ayuda",
+                        "Tap the circle to ask for help"
+                    )
                 else
-                    settingsViewModel.getText("Añade un contacto para activar la alerta", "Add a contact to enable the alert."),
-                fontSize = 18.sp * fontSizeScale,
+                    settingsViewModel.getText(
+                        "Añade un contacto para activar la alerta",
+                        "Add a contact to enable the alert."
+                    ),
+                fontSize = 20.sp * fontSizeScale,
                 textAlign = TextAlign.Center,
-                color = if (isReady) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                color = if (isReady) MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.error
+            )
+
+            Divider(modifier = Modifier.padding(vertical = 8.dp))
+
+            // Botón de Navegación a Casa
+            Button(
+                onClick = {
+                    // TODO: Implementar navegación
+                    Toast.makeText(
+                        context,
+                        settingsViewModel.getText(
+                            "Función de navegación próximamente",
+                            "Navigation feature coming soon"
+                        ),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                },
+                enabled = isReady,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(80.dp)
+            ) {
+                Icon(
+                    Icons.Filled.Navigation,
+                    contentDescription = null,
+                    modifier = Modifier.size(40.dp)
+                )
+                Spacer(modifier = Modifier.width(16.dp))
+                Text(
+                    settingsViewModel.getText("Llévame a Casa", "Take Me Home"),
+                    fontSize = 24.sp * fontSizeScale,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Text(
+                text = settingsViewModel.getText(
+                    "Te guiará a tu dirección guardada",
+                    "Will guide you to your saved address"
+                ),
+                fontSize = 16.sp * fontSizeScale,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

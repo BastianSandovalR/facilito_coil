@@ -60,7 +60,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     // --- FIN DE LA CORRECCIÓN ---
 
-
+    implementation("com.google.android.gms:play-services-location:21.1.0")
+    implementation("com.google.android.gms:play-services-maps:18.2.0")
     // Dependencias añadidas
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.preference.ktx)
